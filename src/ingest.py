@@ -2,11 +2,13 @@ from datasets import load_dataset
 from langchain_core.vectorstores import InMemoryVectorStore
 from langchain_openai import OpenAIEmbeddings
 from langchain_core.documents import Document
-from tools import HF_TOKEN
 
-def load_data_and_store(dataset: str="qiaojin/PubMedQA", sample_size: int=100) -> InMemoryVectorStore:
+def load_data_and_store(
+        hf_token: str,
+        dataset: str="qiaojin/PubMedQA", 
+        sample_size: int=100) -> InMemoryVectorStore:
     """ Load the pubmed dataset from huggingface and store it in a vector store """
-    pubmed_dataset = load_dataset(dataset, "pqa_labeled", split=f"train[:{sample_size}]", token=HF_TOKEN)
+    pubmed_dataset = load_dataset(dataset, "pqa_labeled", split=f"train[:{sample_size}]", token=hf_token)
     print(pubmed_dataset)
 
     record = pubmed_dataset[0]
@@ -21,7 +23,8 @@ def load_data_and_store(dataset: str="qiaojin/PubMedQA", sample_size: int=100) -
     # Load documents i.e. Abstracts
     documents = []
     for i, record in enumerate(pubmed_dataset):
-        print(f"Working on abstract {i+1}/{len(pubmed_dataset)}")
+        if (i+1)%25 == 0:
+            print(f"Working on abstract {i+1}/{len(pubmed_dataset)}")
         # Load the whole abstract as one string, then save it along with metadata
         abstract_text = " ".join(record['context']['contexts'])
         abstract_id = record['pubid']

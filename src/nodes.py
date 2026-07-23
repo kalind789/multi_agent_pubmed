@@ -1,11 +1,16 @@
-from langchain.openai import ChatOpenAI
-from langchain.core import ChatPromptTemplate
-from state import AgentState
-from langchain.core import InMemoryVectorStore
-from tools import openai_api_key
+from langchain_openai import ChatOpenAI
+from langchain_core.prompts import ChatPromptTemplate
+from .state import AgentState
+from langchain_core.vectorstores import InMemoryVectorStore
+from pydantic import BaseModel
+from typing import List
+from pydantic import Field
 
-
-def draft_node(state: AgentState, vector_store: InMemoryVectorStore):
+def draft_node(
+        state: AgentState, 
+        vector_store: InMemoryVectorStore,
+        openai_api_key: str
+        ):
     """ Based on the user's quesiton, have an agent draft an answer """
 
     # extract the user's question
@@ -45,4 +50,39 @@ def draft_node(state: AgentState, vector_store: InMemoryVectorStore):
     return {
         "context_docs": result,
         "draft_answer": response.content
+    }
+
+class ClaimsList(BaseModel):
+    claims: List[str] = Field(
+        description="A list of factual claims main in the agent's draft."
+    )
+
+def extract_claims_node(state: AgentState, openai_api_key: str):
+    """ From the agent's draft we will make claims """
+
+    draft_answer = state['draft_answer']
+
+    system_prompt = f""" 
+                        You are a helpful AI assistant that is responsible for extracting claims made in a body of text. 
+                        Your job is to take a text input, find claims that the text is making, and separate them into a list of self-contained claims.
+
+                        Here is the draft: \n\n {draft_answer}
+                    """
+    
+    llm = ChatOpenAI(openai_api_key=openai_api_key, model='gpt-4o', temperature=0)
+    claims = llm.with_structured_output(ClaimsList)
+
+    prompt = ChatPromptTemplate.from_messages(
+            [
+                ("system", system_prompt),
+            ]
+    ) 
+    
+    chain = prompt | llm
+    response = chain.invoke({
+        "draft_answer": draft_answer
+    })
+
+    return {
+        "claims": response.content
     }
