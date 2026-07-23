@@ -54,12 +54,11 @@ def draft_node(
 
 class ClaimsList(BaseModel):
     claims: List[str] = Field(
-        description="A list of factual claims main in the agent's draft."
+        description="A list of factual claims made in the agent's draft."
     )
 
 def extract_claims_node(state: AgentState, openai_api_key: str):
     """ From the agent's draft we will make claims """
-
     draft_answer = state['draft_answer']
 
     system_prompt = f""" 
@@ -69,7 +68,7 @@ def extract_claims_node(state: AgentState, openai_api_key: str):
                         Here is the draft: \n\n {draft_answer}
                     """
     
-    llm = ChatOpenAI(openai_api_key=openai_api_key, model='gpt-4o', temperature=0)
+    llm = ChatOpenAI(api_key=openai_api_key, model='gpt-4o', temperature=0)
     claims = llm.with_structured_output(ClaimsList)
 
     prompt = ChatPromptTemplate.from_messages(
@@ -78,11 +77,11 @@ def extract_claims_node(state: AgentState, openai_api_key: str):
             ]
     ) 
     
-    chain = prompt | llm
+    chain = prompt | claims
     response = chain.invoke({
         "draft_answer": draft_answer
     })
 
     return {
-        "claims": response.content
+        "claims": response.claims
     }
