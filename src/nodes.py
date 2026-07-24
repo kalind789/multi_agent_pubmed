@@ -57,7 +57,9 @@ class ClaimsList(BaseModel):
         description="A list of factual claims made in the agent's draft."
     )
 
-def extract_claims_node(state: AgentState, openai_api_key: str):
+def extract_claims_node(
+        state: AgentState, 
+        openai_api_key: str):
     """ From the agent's draft we will make claims """
     draft_answer = state['draft_answer']
 
