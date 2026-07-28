@@ -54,7 +54,3 @@ Reading these together: faithfulness is high (the agent isn't inventing things r
 **LangChain's composition model.** `prompt | llm` chains, and `llm.with_structured_output(SomePydanticModel)` for getting back typed objects (`ClaimsList`, `AuditResultList`) instead of parsing raw text — this is what makes `extract_claims_node` and `verify_claims` reliable enough to feed into the next step programmatically.
 
 **Vector stores are swappable behind one interface.** Moving from `InMemoryVectorStore` to `Chroma` for persistence required zero changes to `draft_node` — both expose the same `similarity_search()` method, so the retrieval logic never needed to know which backend it was talking to.
-
-**Concurrency is a tool for I/O-bound work, not just CPU work.** The instinct to reach for threads was initially unclear given Python's GIL, but LLM calls spend almost all their time waiting on network responses — so a thread pool (`batch_as_completed`) genuinely overlaps that waiting time instead of fighting the GIL, which is why the generation phase dropped from 37 minutes to under 2.
-
-**Evaluation is its own system with its own failure modes.** `ragas.evaluate()` isn't a free correctness check — it's dozens to hundreds of additional LLM calls with their own concurrency limits, retries, and rate-limit timeouts, which is why it can take longer than generating the answers it's scoring in the first place.
