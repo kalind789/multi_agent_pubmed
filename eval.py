@@ -1,54 +1,55 @@
-# test_eval.py
+# --- Quick fix for ragas top-level import bug ---
+import sys, types
+dummy_vertex = types.ModuleType("langchain_community.chat_models.vertexai")
+dummy_vertex.ChatVertexAI = type("ChatVertexAI", (object,), {})
+sys.modules["langchain_community.chat_models.vertexai"] = dummy_vertex
+# ------------------------------------------------
+
 from datasets import load_dataset
 from src.tools import HF_TOKEN
-from src.graph import build_cove_draft
-import pandas as pd
 from ragas import EvaluationDataset, evaluate
 from ragas.metrics import LLMContextRecall, Faithfulness, FactualCorrectness
+from tqdm import tqdm
 
-def eval_loop(graph):
-    # 1. Load just 3 samples from the dataset
+def eval_loop(graph, num_samples: int = 100, max_concurrency: int = 10):
     dataset = load_dataset(
-        "qiaojin/PubMedQA", 
-        "pqa_labeled", 
-        split="train[:3]", 
+        "qiaojin/PubMedQA",
+        "pqa_labeled",
+        split=f"train[:{num_samples}]",
         token=HF_TOKEN
     )
 
-    questions = []
-    responses = []
-    contexts = []
-    ground_truths = []
+    questions = [item["question"] for item in dataset]
+    # In PubMedQA, 'long_answer' is the ground truth paragraph summary
+    ground_truths = [
+        " ".join(item["long_answer"]) if isinstance(item["long_answer"], list) else item["long_answer"]
+        for item in dataset
+    ]
 
-    # 2. Inspect what each item actually contains
-    for i, item in enumerate(dataset, 1):
-        print(f"\n--- SAMPLE {i} ---")
-        print("QUESTION:", item["question"])
-        
-        # In PubMedQA, 'long_answer' is the ground truth paragraph summary
-        q = item['question']
-        ground_truth = " ".join(item["long_answer"]) if isinstance(item["long_answer"], list) else item["long_answer"]
-        print("GROUND TRUTH ANSWER:", ground_truth[:150] + "...")
+    # Run questions concurrently instead of one graph.invoke() at a time
+    inputs = [{"question": q} for q in questions]
+    states = [None] * len(inputs)
+    for i, state in tqdm(
+        graph.batch_as_completed(inputs, config={"max_concurrency": max_concurrency}),
+        total=len(inputs),
+        desc="Generating answers",
+    ):
+        states[i] = state
 
-        state = graph.invoke({"question": q})
-        bot_answer = state.get('final_answer') or state.get('draft_answer')
+    eval_records = []
+    for question, ground_truth, state in zip(questions, ground_truths, states):
+        bot_answer = state.get("final_answer") or state.get("draft_answer")
         retrieved_texts = [doc.page_content for doc in state.get("context_docs", [])]
-        print("CHATBOT ANSWER:", bot_answer)
 
-        questions.append(q)
-        ground_truths.append(ground_truth)
-        responses.append(bot_answer)
-        contexts.append(retrieved_texts)
+        eval_records.append({
+            "user_input": question,
+            "response": bot_answer,
+            "retrieved_contexts": retrieved_texts,
+            "reference": ground_truth,
+        })
 
-    # Make into a dict for ragas
-    eval_dict = {
-        'user_input': questions,
-        'response': responses,
-        'retrieved_contexts': contexts,
-        'reference': ground_truths
-    }
-
-    eval_dataset = EvaluationDataset.from_dict(eval_dict)
+    eval_dataset = EvaluationDataset.from_list(eval_records)
     results = evaluate(dataset=eval_dataset, metrics=[LLMContextRecall(), Faithfulness(), FactualCorrectness()])
 
+    print(results)
     return results

@@ -1,7 +1,7 @@
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
 from .state import AgentState
-from langchain_core.vectorstores import InMemoryVectorStore
+from langchain_chroma import Chroma
 from pydantic import BaseModel
 from typing import List
 from pydantic import Field
@@ -16,8 +16,8 @@ def reformat_context(context_docs):
     return formatted_context
 
 def draft_node(
-        state: AgentState, 
-        vector_store: InMemoryVectorStore,
+        state: AgentState,
+        vector_store: Chroma,
         openai_api_key: str
         ):
     """ Based on the user's quesiton, have an agent draft an answer """
