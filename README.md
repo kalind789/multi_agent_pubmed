@@ -4,17 +4,6 @@
 
 Building on my RAG experience, this project consists of a retrieval-augmented question-answering agent over the [PubMedQA](https://huggingface.co/datasets/qiaojin/PubMedQA) dataset. Instead of answering in one shot, the agent drafts an answer, extracts the individual factual claims it made, checks each claim against the retrieved source abstracts, and revises the answer if anything doesn't hold up. This is the **Chain-of-Verification (CoVE)** pattern.
 
-## Setup and usage
-
-```bash
-uv sync --extra dev          # or: pip install -e ".[dev]"
-cp .env.example .env         # then fill in OPENAI_API_KEY and HF_TOKEN
-pubmed-cove --question "Does vitamin D supplementation reduce the risk of fractures?"
-# equivalent: python -m pubmed_cove --question "..."
-```
-
-Models, retrieval `k`, `sample_size`, and storage paths are configurable via environment variables or `.env` (see `.env.example` and `src/pubmed_cove/config.py`). The first run downloads the dataset and builds the Chroma index under `data/chroma_store`.
-
 ## Architecture
 
 ```
